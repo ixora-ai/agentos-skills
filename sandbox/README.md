@@ -38,6 +38,8 @@ You should see:
 - `.claude/skills/use-agentos`, a symlink to `../../.agents/skills/use-agentos`, for Claude Code.
 - `skills-lock.json`, which records the source.
 
+With `-a claude-code` alone there is no shared copy: the skill is copied straight into `.claude/skills/use-agentos/`, and the helper path below becomes `.claude/skills/use-agentos/scripts/agentos.py`.
+
 The agents column of `npx skills list` may not name every agent you passed with `-a`, because several agents read the same `.agents/skills/` copy. That does not mean the install failed.
 
 If `python3` is older than 3.11, run the helper with `uv run .agents/skills/use-agentos/scripts/agentos.py --help` instead.
