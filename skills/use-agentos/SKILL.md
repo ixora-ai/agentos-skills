@@ -36,12 +36,12 @@ python3 scripts/agentos.py status              # /health + /info, and a token ch
 
 Read these fields from `status`:
 
-- `instance` and `url`: which server you reached (`instances show` also says how it was chosen). With no instance configured, the helper falls back to `$AGENTOS_URL`, then probes localhost ports 7777, 7778, 7779 and 8000, and prints the URL it picked to stderr. Confirm that this is the server the user means before you change anything on it.
+- `instance` and `url`: which configured instance you reached (`instances show` also says how it was chosen). Confirm that this is the server the user means before you change anything on it.
 - `agno_version`: the bundled `docs/api/` was generated from agno 3.0.10. On any other version, trust the live spec (see "Finding the endpoint" below).
 - `agent_count`, `team_count`, `workflow_count`: code-defined components only. Stored components (see [references/components.md](references/components.md)) show up in `GET /agents` but not here, so zero counts do not always mean an empty server.
 - `auth_mode` (`none`, `security_key` or `jwt`) and `auth_check`: whether the token works.
 
-When the user names a URL you will use more than once, register it: `instances add NAME --url URL`. Pass `--source PATH` as well when the project code is on this machine.
+The helper only talks to registered instances. When the user names a server that is not in `instances list`, register it first: `instances add NAME --url URL`, plus `--source PATH` when the project code is on this machine.
 
 ## Instances and credentials
 
@@ -59,7 +59,7 @@ url = "https://agentos.acmedev.example"
 auth = { file = "staging" }
 ```
 
-The helper picks the target in this order: `--instance NAME` or `--url URL`, then `$AGENTOS_INSTANCE`, then the config default, then `$AGENTOS_URL`, then the only instance, then the localhost probe. When several instances exist and none is the default, it stops and lists them. In that case ask the user which one to use; do not guess. `--url` and `$AGENTOS_URL` send no token, even when the URL belongs to a registered instance; use `--instance NAME` for a server that needs auth.
+The helper picks the target in this order: `--instance NAME`, then `$AGENTOS_INSTANCE`, then the config default, then the only instance. It never guesses beyond that: with several instances and no default it stops and lists them, and with none configured it asks you to add one. When it stops, run `instances list` and ask the user which one to use.
 
 All token kinds go out as `Authorization: Bearer`: the server's `OS_SECURITY_KEY`, a service-account token (`agno_pat_...`), or a JWT. Choose where the token lives by what the instance is:
 
@@ -102,7 +102,7 @@ A script. Take `base_url` and `headers` from the helper module, so the script ne
 # ///
 import asyncio, sys
 sys.path.insert(0, "/abs/path/to/use-agentos/scripts")   # this skill's scripts/ directory
-from agentos import resolve                                # resolve("staging") or resolve(url=...)
+from agentos import resolve                                # or resolve("staging")
 from agno.client import AgentOSClient
 
 async def main():

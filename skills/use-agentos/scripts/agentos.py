@@ -11,7 +11,7 @@ Import from an SDK script to get the resolved instance without handling the toke
 
     import sys; sys.path.insert(0, "<skill-dir>/scripts")
     from agentos import resolve
-    base_url, headers = resolve()          # or resolve("staging"), resolve(url="http://localhost:7777")
+    base_url, headers = resolve()          # or resolve("staging")
     # AgentOSClient(base_url=base_url, timeout=300); pass headers=headers on every call
 """
 
@@ -41,7 +41,6 @@ import tomllib
 # Exit codes (also listed in --help).
 OK, HTTP_ERROR, USAGE, NOT_FOUND, AUTH, UNREACHABLE, SERVER_ERROR = 0, 1, 2, 3, 4, 5, 6
 
-PROBE_URLS = ["http://localhost:7777", "http://localhost:7778", "http://localhost:7779", "http://localhost:8000"]
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 METHODS = ("get", "post", "put", "patch", "delete")
 
@@ -212,20 +211,8 @@ def _usable_token(token: str) -> bool:
     return bool(token) and not any(c.isspace() or not c.isprintable() for c in token)
 
 
-def _probe(url: str, timeout: float = 2.0) -> bool:
-    try:
-        with _direct.open(url + "/health", timeout=timeout) as r:
-            return r.status == 200
-    except (OSError, ValueError):
-        return False
-
-
-def resolve_instance(instance: str | None = None, url: str | None = None) -> dict:
-    """Pick the target. Returns {name, url, source, auth, via} without touching the token."""
-    if instance and url:
-        raise AgentOSError("Pass --instance or --url, not both.")
-    if url:
-        return {"name": None, "url": url.rstrip("/"), "auth": None, "via": "--url"}
+def resolve_instance(instance: str | None = None) -> dict:
+    """Pick a configured instance. Returns {name, url, source, auth, via} without touching the token."""
     cfg = load_config()
     insts = cfg["instances"]
     via = "--instance"
@@ -233,8 +220,6 @@ def resolve_instance(instance: str | None = None, url: str | None = None) -> dic
         instance, via = os.environ["AGENTOS_INSTANCE"], "AGENTOS_INSTANCE"
     if not instance and cfg["default"]:
         instance, via = cfg["default"], "default"
-    if not instance and os.environ.get("AGENTOS_URL"):
-        return {"name": None, "url": os.environ["AGENTOS_URL"].rstrip("/"), "auth": None, "via": "AGENTOS_URL"}
     if not instance and len(insts) == 1:
         instance, via = next(iter(insts)), "only instance"
     if instance:
@@ -249,11 +234,7 @@ def resolve_instance(instance: str | None = None, url: str | None = None) -> dic
     if insts:
         raise AgentOSError("Several instances are configured and none is the default.", USAGE,
                            "Pick one with --instance NAME, or set one: instances default NAME. Known: " + ", ".join(insts))
-    for candidate in PROBE_URLS:
-        if _probe(candidate):
-            return {"name": None, "url": candidate, "auth": None, "via": "probe"}
-    raise AgentOSError("No AgentOS instance configured and none answered on " + ", ".join(PROBE_URLS) + ".",
-                       UNREACHABLE, "Add one: agentos.py instances add NAME --url URL")
+    raise AgentOSError("No AgentOS instance is configured.", USAGE, "Add one: agentos.py instances add NAME --url URL")
 
 
 def auth_headers(inst: dict, allow_http: bool = False) -> dict:
@@ -266,9 +247,9 @@ def auth_headers(inst: dict, allow_http: bool = False) -> dict:
     return {"Authorization": "Bearer " + _token(inst["name"], inst["auth"])}
 
 
-def resolve(instance: str | None = None, url: str | None = None, *, allow_http: bool = False) -> tuple[str, dict]:
+def resolve(instance: str | None = None, *, allow_http: bool = False) -> tuple[str, dict]:
     """(base_url, headers) for SDK scripts. Raises AgentOSError. Never logs the token."""
-    inst = resolve_instance(instance, url)
+    inst = resolve_instance(instance)
     return inst["url"], auth_headers(inst, allow_http)
 
 
@@ -556,7 +537,7 @@ def cmd_instances(args) -> int:
         emit(args, rows, text)
         return OK
     if args.action == "show":
-        inst = resolve_instance(args.name or args.instance, args.url)
+        inst = resolve_instance(args.name or args.instance)
         info = {k: inst.get(k) for k in ("name", "url", "source", "via")}
         auth = inst.get("auth")
         info["auth"] = _auth_desc(auth)
@@ -635,9 +616,7 @@ def cmd_instances(args) -> int:
 
 
 def _target(args) -> tuple[dict, dict]:
-    inst = resolve_instance(args.instance, args.url)
-    if inst["via"] in ("probe", "AGENTOS_URL"):
-        print(f"agentos: using {inst['url']} (from {inst['via']}; no instance configured)", file=sys.stderr)
+    inst = resolve_instance(args.instance)
     return inst, auth_headers(inst, args.allow_http)
 
 
@@ -665,7 +644,7 @@ def cmd_status(args) -> int:
     if out.get("auth_mode") not in (None, "none") and not headers:
         name = inst.get("name")
         add = (f"instances add {name} --url {inst['url']}" + (f" --source {shlex.quote(inst['source'])}" if inst.get("source") else "")
-               + " --token-stdin --force") if name else f"instances add NAME --url {inst['url']} --token-stdin"
+               + " --token-stdin --force")
         out["hint"] = f"This OS requires auth; configure a token with `{add}`."
     text = "\n".join(f"{k}: {v}" for k, v in out.items() if v is not None)
     emit(args, out, text)
@@ -699,8 +678,8 @@ def cmd_api(args) -> int:
     here = os.path.relpath(os.path.abspath(__file__))
     here = os.path.abspath(__file__) if here.startswith("..") else here
     d["call_example"] = d["call_example"].replace("python3 scripts/agentos.py", "python3 " + shlex.quote(here), 1)
-    if inst["via"] in ("--instance", "--url"):
-        d["call_example"] = d["call_example"].replace(" call ", f" --{inst['via'][2:]} {shlex.quote(inst['name'] or inst['url'])} call ", 1)
+    if inst["via"] == "--instance":
+        d["call_example"] = d["call_example"].replace(" call ", f" --instance {shlex.quote(inst['name'])} call ", 1)
     lines = [f"{d['method']} {d['path']}   ({d['operation_id']}, tag {d['tag']})", d["summary"]]
     if d["description"] and d["description"] != d["summary"]:
         lines += ["", d["description"]]
@@ -812,10 +791,9 @@ commands:
       SSE responses (stream=true runs) are passed through line by line.
 
 global flags (before or after the command):
-  --instance NAME | --url URL   target (default: $AGENTOS_INSTANCE, then the config default, then
-                                $AGENTOS_URL, then the only instance, then the first of
-                                localhost:7777/7778/7779/8000 that answers). --url and $AGENTOS_URL
-                                send no token: use --instance for a server that needs auth
+  --instance NAME               target a configured instance (default: $AGENTOS_INSTANCE, then the
+                                config default, then the only instance). Nothing else is ever
+                                targeted: register a server with `instances add` first
   --json                        JSON output (automatic when stdout is not a terminal)
   --timeout SECONDS             request timeout (call: 300, others: 10-30)
   --allow-http                  allow sending a token over http:// to a non-loopback host
@@ -844,7 +822,6 @@ def build_parser() -> argparse.ArgumentParser:
     output.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
     common = argparse.ArgumentParser(add_help=False, parents=[output])
     common.add_argument("--instance", default=argparse.SUPPRESS)
-    common.add_argument("--url", default=argparse.SUPPRESS)
     common.add_argument("--timeout", type=float, default=argparse.SUPPRESS)
     common.add_argument("--allow-http", action="store_true", default=argparse.SUPPRESS)
 
@@ -892,7 +869,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    for k, v in (("instance", None), ("url", None), ("json", False), ("timeout", None), ("allow_http", False)):
+    for k, v in (("instance", None), ("json", False), ("timeout", None), ("allow_http", False)):
         if not hasattr(args, k):
             setattr(args, k, v)
     handler = {"instances": cmd_instances, "status": cmd_status, "api": cmd_api, "call": cmd_call}[args.command]
