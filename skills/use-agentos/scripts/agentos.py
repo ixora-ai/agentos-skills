@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import hashlib
 import ipaddress
 import json
 import mimetypes
@@ -22,6 +23,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -52,6 +54,11 @@ def config_dir() -> Path:
         return Path(os.environ["AGENTOS_CONFIG_DIR"])
     base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
     return Path(base) / "agentos"
+
+
+def cache_dir() -> Path:
+    base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
+    return Path(base) / "agentos" / "openapi"
 
 
 def config_path() -> Path:
@@ -286,6 +293,42 @@ def get_json(inst: dict, path: str, headers: dict, timeout: float = 30):
         return json.loads(raw)
     except ValueError:
         raise AgentOSError(f"GET {inst['url']}{path} returned non-JSON; this is probably not an AgentOS.", NOT_FOUND)
+
+
+SPEC_TTL = 600  # seconds; only for servers whose /health has no instantiated_at
+
+
+def load_spec(inst: dict, headers: dict, timeout: float = 30, refresh: bool = False) -> dict:
+    """The instance's /openapi.json, cached until the server restarts.
+
+    AgentOS builds its routes at startup, so the spec only changes on a restart, which
+    /health reports as a new instantiated_at. One ~60-byte request replaces the full download.
+    """
+    with http("GET", inst["url"] + "/health", {}, timeout=min(timeout, 10)) as r:
+        raw, status = r.read(), r.status
+    started = None
+    if status == 200:
+        try:
+            started = json.loads(raw).get("instantiated_at")
+        except (ValueError, AttributeError):
+            pass
+    path = cache_dir() / (hashlib.sha256(inst["url"].encode()).hexdigest()[:16] + ".json")
+    if not refresh:
+        try:
+            cached = json.loads(path.read_text(encoding="utf-8"))
+            fresh = (cached["instantiated_at"] == started if started
+                     else time.time() - cached["fetched_at"] < SPEC_TTL)
+            if cached["url"] == inst["url"] and fresh:
+                return cached["spec"]
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    spec = get_json(inst, "/openapi.json", headers, timeout=timeout)
+    try:
+        _write_private(path, json.dumps({"url": inst["url"], "instantiated_at": started,
+                                         "fetched_at": time.time(), "spec": spec}), 0o600)
+    except OSError:
+        pass  # an unwritable cache only costs the re-download
+    return spec
 
 
 def _code_for(status: int) -> int:
@@ -640,7 +683,7 @@ def cmd_status(args) -> int:
 
 def cmd_api(args) -> int:
     inst, headers = _target(args)
-    spec = get_json(inst, "/openapi.json", headers, timeout=args.timeout or 30)
+    spec = load_spec(inst, headers, timeout=args.timeout or 30, refresh=args.refresh)
     ops = operations(spec)
     if args.action == "tags":
         tags: dict[str, dict] = {}
@@ -765,7 +808,8 @@ commands:
   instances default NAME              Make NAME the default
   instances show [NAME]               Resolved instance: url, source, auth kind, whether a token is present
   status                              /health + /info (version, auth_mode, counts); checks the token on /config
-  api tags                            Tags on this instance's live /openapi.json, with op counts
+  api tags                            Tags on this instance's live /openapi.json, with op counts. The spec is
+                                      cached per URL until /health reports a restart; --refresh refetches
   api list [--tag TAG]                Operations: METHOD PATH OPERATION_ID SUMMARY
   api show KEY [--method M]           One operation, $refs resolved: params, body fields, response, and
                                       ready-to-edit `call` and curl lines. KEY = operationId, /path, or 'METHOD /path'
@@ -786,7 +830,7 @@ global flags (before or after the command):
   --allow-http                  allow sending a token over http:// to a non-loopback host
 
 config: $AGENTOS_CONFIG_DIR, else $XDG_CONFIG_HOME/agentos/ (default ~/.config/agentos/): config.toml,
-        and tokens in credentials (0600).
+        and tokens in credentials (0600). Spec cache: $XDG_CACHE_HOME/agentos/openapi/ (default ~/.cache/).
 
 exit codes: 0 ok, 1 HTTP 4xx (other) or an unfollowed redirect, 2 usage/config,
             3 not found (404, unknown instance/operation, not an AgentOS),
@@ -838,9 +882,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     api = sub.add_parser("api", parents=[common], help="browse the live OpenAPI spec")
     asub = api.add_subparsers(dest="action", required=True)
-    asub.add_parser("tags", parents=[common])
-    asub.add_parser("list", parents=[common]).add_argument("--tag")
-    s = asub.add_parser("show", parents=[common])
+    refresh = argparse.ArgumentParser(add_help=False)
+    refresh.add_argument("--refresh", action="store_true", help="refetch the spec instead of using the cache")
+    asub.add_parser("tags", parents=[common, refresh])
+    asub.add_parser("list", parents=[common, refresh]).add_argument("--tag")
+    s = asub.add_parser("show", parents=[common, refresh])
     s.add_argument("key")
     s.add_argument("--method")
 

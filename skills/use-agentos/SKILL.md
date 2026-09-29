@@ -137,6 +137,8 @@ python3 scripts/agentos.py api list --tag sessions      # METHOD PATH OPERATION_
 python3 scripts/agentos.py api show 'POST /agents/{agent_id}/runs'
 ```
 
+The helper caches the spec per URL and only downloads it again after the server restarts (it checks `/health`), so repeated `api` calls are cheap. Pass `--refresh` if the spec looks stale.
+
 `api show` dereferences the schema and prints the parameters, the body fields with their content type, the response fields, and a ready-to-edit `call` line and curl line. Values in angle brackets (`<name>`) are placeholders, and the example bodies contain only the required fields.
 
 Read the bundled [docs/api/README.md](docs/api/README.md) and its per-tag files when no instance is reachable, or when you want to read ahead across a whole area. They cover 137 operations from agno 3.0.10 with every optional router turned on, so a given instance may lack some of them.
