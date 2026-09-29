@@ -1,0 +1,5 @@
+# Everything an install writes here (.agents/, .claude/, skills-lock.json, a local
+# .config/ for the helper) stays out of git. Only these two files are tracked.
+*
+!.gitignore
+!README.md
