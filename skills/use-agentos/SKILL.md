@@ -150,13 +150,13 @@ The helper caches the spec per URL and only downloads it again after the server 
 
 Read the bundled [docs/api/README.md](docs/api/README.md) and its per-tag files when no instance is reachable, or when you want to read ahead across a whole area. They cover 137 operations from agno 3.0.10 with every optional router turned on, so a given instance may lack some of them.
 
+Do not fetch `/openapi.json` directly: it is 1–3 MB. In scripts that should keep working, key operations by `METHOD /path`, not by operationId. OperationIds change between versions and can collide: `get_config` names both `GET /config` and a Components route.
+
 ### AgentOS API docs
 
 Read the official Agno API reference for what an endpoint is for, how auth and scopes apply, and anything the spec leaves out:
 
 - API reference: https://docs.agno.com/reference-api/overview
-
-Do not fetch `/openapi.json` directly: it is 1–3 MB. In scripts that should keep working, key operations by `METHOD /path`, not by operationId. OperationIds change between versions and can collide: `get_config` names both `GET /config` and a Components route.
 
 ## From an API result to the code
 
