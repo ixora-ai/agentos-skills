@@ -37,7 +37,7 @@ It teaches the agent to drive any running AgentOS through its HTTP API:
 - Manage knowledge, memories, learnings, schedules, evals, approvals and stored components.
 - Find the exact endpoint and body for the instance in front of it, from the live `/openapi.json`, falling back to the bundled `docs/api/`.
 
-Single requests go through the helper's `call` command. Multi-step work goes into a short Python script that uses Agno's `AgentOSClient` and gets the URL and auth headers from the helper module. When an instance is registered with the path to its project source, the agent can go from an API result to the code that defines the component.
+Single requests go through the helper's `call` command. Multi-step work goes into a short, self-contained Python script that uses Agno's `AgentOSClient` and reads the URL and an optional token from `AGENTOS_URL` and `AGENTOS_TOKEN`. When an instance is registered with the path to its project source, the agent can go from an API result to the code that defines the component.
 
 ## Configuration and credentials
 

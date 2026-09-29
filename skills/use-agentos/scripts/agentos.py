@@ -6,13 +6,6 @@
 """agentos.py: operate any Agno AgentOS over its HTTP API.
 
 Stdlib only (Python 3.11+). Run as `python3 scripts/agentos.py ...` or `uv run scripts/agentos.py ...`.
-
-Import from an SDK script to get the resolved instance without handling the token yourself:
-
-    import sys; sys.path.insert(0, "<skill-dir>/scripts")
-    from agentos import resolve
-    base_url, headers = resolve()          # or resolve("staging")
-    # AgentOSClient(base_url=base_url, timeout=300); pass headers=headers on every call
 """
 
 from __future__ import annotations
@@ -245,12 +238,6 @@ def auth_headers(inst: dict, allow_http: bool = False) -> dict:
         raise AgentOSError(f"Refusing to send a token to {inst['url']} over plaintext HTTP.", AUTH,
                            "Use an https:// URL, or pass --allow-http on a trusted private network.")
     return {"Authorization": "Bearer " + _token(inst["name"], inst["auth"])}
-
-
-def resolve(instance: str | None = None, *, allow_http: bool = False) -> tuple[str, dict]:
-    """(base_url, headers) for SDK scripts. Raises AgentOSError. Never logs the token."""
-    inst = resolve_instance(instance)
-    return inst["url"], auth_headers(inst, allow_http)
 
 
 # --------------------------------------------------------------------------- HTTP

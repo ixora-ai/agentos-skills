@@ -48,7 +48,7 @@ python3 scripts/agentos.py call POST /agents/helper/runs \
 - Stop on a terminal event: `RunCompleted`, `RunError`, `RunCancelled` or `RunPaused`. Teams prefix these with `Team` (`TeamRunCompleted`). Workflows use `WorkflowCompleted`, `WorkflowError` and so on. A team's member-agent events appear inline with their own `agent_id`.
 - A failure mid-stream arrives as a `RunError` event with `content` and `error_type`. It is not an HTTP error.
 
-To react to events as they arrive, write a script: `async for ev in client.run_agent_stream("helper", "...", headers=headers)` yields typed events (`RunContentEvent`, `ToolCallStartedEvent` with `ev.tool.tool_name`, `RunCompletedEvent`, `RunErrorEvent`). The client's stream methods do not set `background`, so a dropped connection still cancels the run.
+To react to events as they arrive, write a script: `async for ev in client.run_agent_stream("helper", "...", headers=HEADERS)` yields typed events (`RunContentEvent`, `ToolCallStartedEvent` with `ev.tool.tool_name`, `RunCompletedEvent`, `RunErrorEvent`). The client's stream methods do not set `background`, so a dropped connection still cancels the run.
 
 ## Background runs and polling
 
@@ -62,9 +62,9 @@ python3 scripts/agentos.py call GET /agents/helper/runs/RUN_ID -q session_id=SES
 Poll every 1–2 s until the status is terminal: `COMPLETED`, `ERROR`, `CANCELLED` or `PAUSED`. A run can report `PENDING` while it is already executing (durable queue on a non-Postgres store), so wait for a terminal status, not for `RUNNING`. In a script:
 
 ```python
-r = await client.run_agent("helper", "Audit last month of tickets", background=True, headers=headers)
+r = await client.run_agent("helper", "Audit last month of tickets", background=True, headers=HEADERS)
 while True:
-    run = await client.get_session_run(r.session_id, r.run_id, headers=headers)
+    run = await client.get_session_run(r.session_id, r.run_id, headers=HEADERS)
     if str(run.status) not in ("PENDING", "RUNNING"):
         break
     await asyncio.sleep(1.5)
@@ -83,7 +83,7 @@ python3 scripts/agentos.py call POST /agents/helper/runs/RUN_ID/resume \
   --form last_event_index=41 --form session_id=SESSION_ID
 ```
 
-The first frame is a synthetic `replay` event that reports how many events were missed. The missed events follow, then live events if the run is still going. Leave out `last_event_index` to replay everything. A resume in the first second or two after the start can answer "not found in buffer or database"; retry after a short wait. On a multi-replica deployment, resume works only when the server has a Redis queue configured. `AgentOSClient` has no resume method; use `httpx` with the helper's headers.
+The first frame is a synthetic `replay` event that reports how many events were missed. The missed events follow, then live events if the run is still going. Leave out `last_event_index` to replay everything. A resume in the first second or two after the start can answer "not found in buffer or database"; retry after a short wait. On a multi-replica deployment, resume works only when the server has a Redis queue configured. `AgentOSClient` has no resume method; use `httpx` with the script's headers.
 
 ## Cancel
 
@@ -139,4 +139,4 @@ For agents and teams, the same `/continue` route also handles:
 
 ## What AgentOSClient covers
 
-It covers run, stream, continue and cancel for agents, teams and workflows; sessions; memories; evals; knowledge; traces; and metrics. For `/resume`, checkpoints, session fork, the extra continue options (`input`, `continue_from`, `fork`, `regenerate`), and `GET /{kind}/{id}/runs[/{run_id}]`, use `httpx` with the helper's headers. `continue_agent_run` takes `tools` as a list of `ToolExecution` objects, not dicts.
+It covers run, stream, continue and cancel for agents, teams and workflows; sessions; memories; evals; knowledge; traces; and metrics. For `/resume`, checkpoints, session fork, the extra continue options (`input`, `continue_from`, `fork`, `regenerate`), and `GET /{kind}/{id}/runs[/{run_id}]`, use `httpx` with the script's headers. `continue_agent_run` takes `tools` as a list of `ToolExecution` objects, not dicts.

@@ -93,37 +93,39 @@ python3 scripts/agentos.py call POST /agents/helper/runs \
 
 `call` prints the JSON body, pretty-printed (SSE streams pass through line by line). It takes `-q k=v` for query parameters, `--data` for a JSON body (`--data @file.json`, or `--data -` for stdin), and `--form k=v` for form fields. Exit codes: 0 ok, 1 other 4xx (or a redirect it would not follow), 2 usage, 3 not found, 4 auth, 5 unreachable, 6 server error. The helper also switches to JSON output when stdout is piped.
 
-A script. Take `base_url` and `headers` from the helper module, so the script never handles the token:
+A script. Scripts use Agno's `AgentOSClient` and nothing else, so they run anywhere: do not import or shell out to this skill's helper from a script. Read the URL and an optional token from the environment, with the instance's URL (from `instances show`) as the default:
 
 ```python
+#!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["agno[os]"]
+# dependencies = ["agno[os]==3.0.10"]   # match the server's agno_version from `status`
 # ///
-import asyncio, sys
-sys.path.insert(0, "/abs/path/to/use-agentos/scripts")   # this skill's scripts/ directory
-from agentos import resolve                                # or resolve("staging")
+import asyncio, os
 from agno.client import AgentOSClient
 
+BASE_URL = os.environ.get("AGENTOS_URL", "http://localhost:7777")
+TOKEN = os.environ.get("AGENTOS_TOKEN")
+HEADERS = {"Authorization": f"Bearer {TOKEN}"} if TOKEN else None
+
 async def main():
-    base_url, headers = resolve()
-    client = AgentOSClient(base_url=base_url, timeout=300)
+    client = AgentOSClient(base_url=BASE_URL, timeout=300)
     for question in ["What changed this week?", "Any open incidents?"]:
-        run = await client.run_agent("helper", question, user_id="devuser@acmedev", headers=headers)
+        run = await client.run_agent("helper", question, user_id="devuser@acmedev", headers=HEADERS)
         print(run.status, run.content)
 
 asyncio.run(main())
 ```
 
-Save it in a scratch directory and run it with `uv run script.py`. Things about `AgentOSClient` that are easy to get wrong:
+Run it with `uv run script.py`, or make it executable. Against an open instance you can run it yourself. When the instance needs a token, never write the token into the script or set `AGENTOS_TOKEN` yourself: give the user the command to run in their own shell with `AGENTOS_TOKEN` set.
 
-- The constructor takes no auth. Pass `headers=headers` on every call.
+Things about `AgentOSClient` that are easy to get wrong:
+
+- The constructor takes no auth. Pass `headers=` on every call.
 - Almost every method is async with no `a` prefix (`list_agents`, `run_agent`, `get_session_run`). Only `get_config`, `get_agent`, `get_team` and `get_workflow` are sync; each has an `a`-prefixed async twin.
 - The default timeout of 60 s is too short for non-streamed runs and evals.
 - The client needs `agno[os]`. Plain `agno` fails to import it.
-- It does not cover schedules, approvals, components, learnings, service accounts, `/resume`, or checkpoints. For those, use `httpx` (installed with `agno[os]`) with the same `base_url` and `headers`.
-
-`resolve()` raises `AgentOSError`, which carries the `.code` from the exit-code list above and a `.hint`.
+- It does not cover schedules, approvals, components, learnings, service accounts, `/resume`, or checkpoints. For those, use `httpx` (installed with `agno[os]`) with the same base URL and headers.
 
 ## Finding the endpoint
 

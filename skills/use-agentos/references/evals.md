@@ -42,10 +42,10 @@ Judge scores vary from run to run. Before you call something a regression, run i
 
 ## Batches
 
-Use a script. `AgentOSClient.run_eval(...)` covers `accuracy`, `reliability` and `performance`. It has no parameters for `criteria` or `warmup_runs`, so post `agent_as_judge` evals with `httpx` and the helper's headers:
+Use a script. `AgentOSClient.run_eval(...)` covers `accuracy`, `reliability` and `performance`. It has no parameters for `criteria` or `warmup_runs`, so post `agent_as_judge` evals with `httpx`, using the script's base URL and headers:
 
 ```python
-async with httpx.AsyncClient(base_url=base_url, headers=headers, timeout=600) as http:
+async with httpx.AsyncClient(base_url=BASE_URL, headers=HEADERS, timeout=600) as http:
     for case in cases:
         r = await http.post("/eval-runs", json={"eval_type": "agent_as_judge", "agent_id": "helper",
                                                 "input": case["input"], "criteria": case["criteria"]})
