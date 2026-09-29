@@ -86,11 +86,13 @@ With `AuthorizationConfig(user_isolation=True)`, a non-admin caller's `user_id` 
 
 ## Auth failures (exit code 4)
 
+Match on the status code, not the message: the server's wording depends on `auth_mode`. The body is `{"detail": "<message>"}`.
+
 | Message | Cause | Fix |
 |---|---|---|
-| `Authorization header required` (401) | No token was sent | Add auth to the instance |
-| `Invalid authentication token` (401) | Wrong or expired token, or a token from another server | Mint or fetch a new one, then `instances add ... --force` |
-| `Insufficient permissions ...` (403) | The token lacks a scope | Use a token with that scope, or a route it can reach (`/config`) |
+| 401 `Authorization header required` (security key), `Authorization header missing` (JWT) | No token was sent | Add auth to the instance |
+| 401 `Invalid authentication token`; on JWT also `Invalid token: ...`, `Token has expired`, `Invalid token audience ...` | Wrong or expired token, or a token from another server | Mint or fetch a new one, then `instances add ... --force` |
+| 403 `Insufficient permissions ...` | The token lacks a scope | Use a token with that scope, or a route it can reach (`/config`) |
 | `refusing to send a token ... over plaintext HTTP` | An `http://` URL to a non-loopback host | Use `https://`. Pass `--allow-http` only if the user confirms a trusted private network. |
 | `... has permissions ...; refusing to use it` | The `credentials` file is readable by others | Run the `chmod` in the hint. Do not read the file. |
 | `... which is not set` / `Auth cmd ... exited` | The env var is missing, or the command failed or is locked | Ask the user to export it or unlock the password manager |
