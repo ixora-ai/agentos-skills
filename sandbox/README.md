@@ -11,23 +11,23 @@ Pick one source.
 **From GitHub.** The repository is private, so the `skills` CLI needs your git credentials: an authenticated `gh` (`gh auth status`), a git credential helper, or an SSH key with access to `ibmi-agi/agentos-skills`.
 
 ```bash
-DISABLE_TELEMETRY=1 npx -y skills add ibmi-agi/agentos-skills -a claude-code codex cursor -y
+DISABLE_TELEMETRY=1 npx -y skills add ibmi-agi/agentos-skills -a claude-code bob -y
 ```
 
 **From this checkout.** Use this to test local changes before pushing them:
 
 ```bash
-DISABLE_TELEMETRY=1 npx -y skills add ../ -a claude-code codex cursor -y
+DISABLE_TELEMETRY=1 npx -y skills add ../ -a claude-code bob -y
 ```
 
-Project scope is the default, so nothing is written to your home directory. `-a` picks the agents to install for. `-y` skips the prompts. `DISABLE_TELEMETRY=1` turns off the CLI's usage reporting.
+Project scope is the default, so nothing is written to your home directory. `-a` picks the agents to install for: here Claude Code and IBM Bob. Add others by name, such as `codex` or `cursor`. `-y` skips the prompts. `DISABLE_TELEMETRY=1` turns off the CLI's usage reporting.
 
-The install copies the skill once and links it for Claude Code, so the sandbox re-reads the copy, not your working tree. After you edit the skill, run the `add` command again to pick up the changes.
+The install copies the skill once into `.agents/skills/` and links it for each agent, so the sandbox re-reads the copy, not your working tree. After you edit the skill, run the `add` command again to pick up the changes.
 
 ## 2. Verify the install
 
 ```bash
-ls -la .agents/skills/ .claude/skills/
+ls -la .agents/skills/ .claude/skills/ .bob/skills/
 npx skills list --json
 python3 .agents/skills/use-agentos/scripts/agentos.py --help
 ```
@@ -35,7 +35,7 @@ python3 .agents/skills/use-agentos/scripts/agentos.py --help
 You should see:
 
 - `.agents/skills/use-agentos/`, holding `SKILL.md`, `references/`, `docs/api/` and `scripts/agentos.py`. Codex and Cursor read it from here.
-- `.claude/skills/use-agentos`, a symlink to `../../.agents/skills/use-agentos`, for Claude Code.
+- `.claude/skills/use-agentos` and `.bob/skills/use-agentos`, symlinks to `../../.agents/skills/use-agentos`, for Claude Code and Bob.
 - `skills-lock.json`, which records the source.
 
 With `-a claude-code` alone there is no shared copy: the skill is copied straight into `.claude/skills/use-agentos/`, and the helper path below becomes `.claude/skills/use-agentos/scripts/agentos.py`.
@@ -75,7 +75,7 @@ python3 $H instances add reference --url http://127.0.0.1:7791 --default
 
 ## 4. Try it
 
-Start your agent in this directory (for example `claude`) and try prompts like these:
+Start your agent in this directory (`claude`, or open it in Bob) and try prompts like these:
 
 - "I have an AgentOS running at localhost:7777. What agents does it have, and what tools does each one use?"
 - "Run the helper agent with 'Summarize what you can do' and show me the trace for that run."
@@ -91,4 +91,4 @@ npx skills remove use-agentos -y
 rm -rf .config
 ```
 
-To reinstall from scratch, delete `.agents/`, `.claude/` and `skills-lock.json`.
+To reinstall from scratch, delete `.agents/`, `.claude/`, `.bob/` and `skills-lock.json`.
