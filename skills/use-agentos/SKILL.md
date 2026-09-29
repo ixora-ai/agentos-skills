@@ -119,6 +119,8 @@ asyncio.run(main())
 
 Run it with `uv run script.py`, or make it executable. Against an open instance you can run it yourself. When the instance needs a token, never write the token into the script or set `AGENTOS_TOKEN` yourself: give the user the command to run in their own shell with `AGENTOS_TOKEN` set.
 
+For the client's full method list and examples, read the official docs: https://docs.agno.com/agent-os/client/agentos-client
+
 Things about `AgentOSClient` that are easy to get wrong:
 
 - The constructor takes no auth. Pass `headers=` on every call.
