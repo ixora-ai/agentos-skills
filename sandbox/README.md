@@ -8,10 +8,10 @@ The commands below run from this `sandbox/` directory. To install into any other
 
 Pick one source.
 
-**From GitHub.** The repository is private, so the `skills` CLI needs your git credentials: an authenticated `gh` (`gh auth status`), a git credential helper, or an SSH key with access to `ibmi-agi/agentos-skills`.
+**From GitHub.** The repository is private, so the `skills` CLI needs your git credentials: an authenticated `gh` (`gh auth status`), a git credential helper, or an SSH key with access to `ixora-ai/agentos-skills`.
 
 ```bash
-DISABLE_TELEMETRY=1 npx -y skills add ibmi-agi/agentos-skills -a claude-code bob -y
+DISABLE_TELEMETRY=1 npx -y skills add ixora-ai/agentos-skills -a claude-code bob -y
 ```
 
 **From this checkout.** Use this to test local changes before pushing them:

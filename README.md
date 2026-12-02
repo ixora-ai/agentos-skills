@@ -18,7 +18,7 @@ Use the [`skills`](https://github.com/vercel-labs/skills) CLI. It installs into 
 
 ```bash
 cd your-project
-npx skills add ibmi-agi/agentos-skills -a claude-code codex cursor -y
+npx skills add ixora-ai/agentos-skills -a claude-code codex cursor -y
 ```
 
 - The repository is private. The CLI clones it with your git credentials: an authenticated `gh`, a git credential helper, or SSH.
